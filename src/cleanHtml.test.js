@@ -178,3 +178,98 @@ Then run \`pnpm dev\`.
   x = 1
 \`\`\``)
 })
+
+// Copied from a chat: emphasis in inline styles and a `div` per line, `<div><br></div>` for empty lines
+const CHAT_MESSAGE = `<meta charset='utf-8'><div><span style="font-weight: bold;">🚀 New app released! 🚀</span></div><div><br></div><div>Please <span style="font-weight: 700;">install</span> and <span style="font-weight: bold;">use the new version. </span>Thanks <span style="text-decoration: underline;">a lot</span>, <span style="font-style: italic;">really</span>.</div><div><br></div><div>📱 <span style="font-weight: bold;">Changes</span></div><div>• Faster updates</div><div>• Fewer crashes</div><div><br></div><div>🍎 <span style="font-weight: bold;">iPhone</span>: <a href="https://example.com/join" target="_blank" rel="noopener">https://example.com/join</a></div><span style="font-weight: bold;">Bye!</span>`
+
+test('keeps the emphasis of rich text, which comes as inline styles', () => {
+  expect(cleanHtml(CHAT_MESSAGE)).toBe(`<div>
+  <strong>🚀 New app released! 🚀</strong>
+</div>
+<div>
+  <br>
+</div>
+<div>
+  Please
+  <strong>install</strong>
+  and
+  <strong>use the new version.</strong>
+  Thanks
+  <u>a lot</u>
+  ,
+  <em>really</em>
+  .
+</div>
+<div>
+  <br>
+</div>
+<div>
+  📱
+  <strong>Changes</strong>
+</div>
+<div>• Faster updates</div>
+<div>• Fewer crashes</div>
+<div>
+  <br>
+</div>
+<div>
+  🍎
+  <strong>iPhone</strong>
+  :
+  <a href="https://example.com/join">https://example.com/join</a>
+</div>
+<strong>Bye!</strong>`)
+
+  // Google Docs wraps the selection in a `<b>` that its own style undoes
+  expect(cleanHtml(`<b style="font-weight:normal;" id="docs-internal-guid-1"><p><span style="font-weight:400">Plain</span> <span style="font-weight:700">bold</span></p><h2><span style="font-weight:700">Title</span></h2></b>`, { format: 'markdown' }))
+    .toBe(`Plain **bold**
+
+## Title`)
+})
+
+test('outputs rich text: Markdown markers with the line breaks the reader saw', () => {
+  expect(cleanHtml(CHAT_MESSAGE, { format: 'richText' })).toBe(`**🚀 New app released! 🚀**
+
+Please **install** and **use the new version.** Thanks <u>a lot</u>, *really*.
+
+📱 **Changes**
+• Faster updates
+• Fewer crashes
+
+🍎 **iPhone**: https://example.com/join
+**Bye!**`)
+
+  // Markdown makes each line a paragraph and loses the empty lines
+  expect(cleanHtml(CHAT_MESSAGE, { format: 'markdown' })).toContain(`📱 **Changes**
+
+• Faster updates
+
+• Fewer crashes`)
+
+  const html = `
+    <h1>Guide</h1>
+    <p>Read the <a href="/manual">manual</a>.<br>Then run <code>pnpm dev</code>.</p>
+    <ul>
+      <li>First</li>
+      <li>Second <ol><li>sub</li></ol></li>
+    </ul>
+    <blockquote><div>quoted</div><div>twice</div></blockquote>
+    <pre>  x = 1
+</pre>
+  `
+  expect(cleanHtml(html, { format: 'richText' })).toBe(`# Guide
+
+Read the [manual](/manual).
+Then run \`pnpm dev\`.
+
+- First
+- Second
+  1. sub
+
+> quoted
+> twice
+
+\`\`\`
+  x = 1
+\`\`\``)
+})

@@ -1,5 +1,7 @@
 import { isSemanticName } from './isSemanticName.js'
-import { toMarkdown } from './toMarkdown.js'
+import { styleToTags } from './styleToTags.js'
+import { BLOCK_ELEMENTS, toMarkdown } from './toMarkdown.js'
+import { toRichText } from './toRichText.js'
 
 const REMOVED_ELEMENTS = 'script, style, noscript, template, link, meta, base, iframe, object, embed, canvas'
 
@@ -146,9 +148,10 @@ const simplify = (element, options) => {
     parent.normalize()
     return
   }
+  // Only a block child keeps the line the `div` started: `<div><b>Title</b></div>` is a line
   if (tag === 'div') {
     const meaningfulChildren = [...element.childNodes].filter((node) => !isBlank(node))
-    if (meaningfulChildren.length === 1 && meaningfulChildren[0].nodeType === Node.ELEMENT_NODE)
+    if (meaningfulChildren.length === 1 && BLOCK_ELEMENTS.has(meaningfulChildren[0].localName))
       element.replaceWith(meaningfulChildren[0])
   }
 }
@@ -220,7 +223,7 @@ export const DEFAULT_OPTIONS = {
   removeControls: false,
   collapseRepeated: false,
   pretty: true,
-  // `html` or `markdown`
+  // `html`, `markdown` or `richText` (Markdown markers with the line breaks of the rendered text)
   format: 'html',
 }
 
@@ -236,12 +239,15 @@ export const cleanHtml = (html, overrides = {}) => {
   ]
   doc.body.querySelectorAll(removed.join(', ')).forEach((element) => element.remove())
   removeComments(doc.body)
+  styleToTags(doc.body)
   doc.body.querySelectorAll('*').forEach((element) => cleanAttributes(element, options))
   pruneAria(doc.body)
   for (const child of [...doc.body.children]) simplify(child, options)
   if (options.collapseRepeated) collapseRepeated(doc.body)
 
-  if (options.format === 'markdown') return `${title ? `# ${title}\n\n` : ''}${toMarkdown(doc.body)}`.trim()
+  const titleHeading = title ? `# ${title}\n\n` : ''
+  if (options.format === 'markdown') return `${titleHeading}${toMarkdown(doc.body)}`.trim()
+  if (options.format === 'richText') return `${titleHeading}${toRichText(doc.body)}`.trim()
 
   const body = [...doc.body.childNodes].map((node) => serialize(node, options)).join('')
   const titleLine = title ? serialize(Object.assign(doc.createElement('title'), { textContent: title }), options) : ''

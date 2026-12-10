@@ -2,15 +2,26 @@
 // (custom elements, `div`, `span`, ...) keeps only its content, and form fields stay as
 // inline HTML so the AI still knows they are there.
 
-const BLOCK_ELEMENTS = new Set([
+export const BLOCK_ELEMENTS = new Set([
   'address', 'article', 'aside', 'blockquote', 'details', 'dialog', 'div', 'dl', 'dd', 'dt', 'fieldset',
   'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main',
   'nav', 'ol', 'p', 'pre', 'section', 'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
 ])
 
-const KEPT_AS_HTML = new Set(['input', 'select', 'textarea', 'svg', 'video', 'audio'])
+export const KEPT_AS_HTML = new Set(['input', 'select', 'textarea', 'svg', 'video', 'audio'])
 
-const INLINE_MARKERS = { strong: '**', b: '**', em: '*', i: '*', code: '`', s: '~~', del: '~~' }
+// Markdown has no underline, so it stays as HTML
+export const INLINE_MARKERS = {
+  strong: ['**', '**'], b: ['**', '**'], em: ['*', '*'], i: ['*', '*'], code: ['`', '`'],
+  s: ['~~', '~~'], del: ['~~', '~~'], strike: ['~~', '~~'], u: ['<u>', '</u>'], ins: ['<u>', '</u>'],
+}
+
+// Emphasis can't start or end with a space (`**app. **Next` isn't bold), so the spaces around
+// the content go outside the markers
+export const splitSpaces = (text) => text.match(/^(\s*)([\s\S]*?)(\s*)$/).slice(1)
+
+// A link whose text is its own URL reads the same as the bare URL
+export const link = (href, content) => (content === href && /^https?:/.test(href) ? href : `[${content}](${href})`)
 
 const BLOCK_SELECTOR = [...BLOCK_ELEMENTS].join(',')
 
@@ -21,7 +32,7 @@ const isBlock = (node) =>
 
 const tidy = (text) => text.replace(/[ \t]+/g, ' ').replace(/ ?\n[\s]*/g, '\n').trim()
 
-const outerHtml = (element) => element.outerHTML.replace(/\s+/g, ' ')
+export const outerHtml = (element) => element.outerHTML.replace(/\s+/g, ' ')
 
 // Block children become lines, so a `div` per line inside a table cell reads as `a<br>b`
 const inline = (node) => {
@@ -34,18 +45,22 @@ const inline = (node) => {
   if (tag === 'img') return `![${node.getAttribute('alt') ?? ''}](${node.getAttribute('src') ?? ''})`
   if (KEPT_AS_HTML.has(tag)) return outerHtml(node)
 
-  const content = tidy([...node.childNodes].map(inline).join('')) || (node.getAttribute('aria-label') ?? '')
+  const [lead, rawContent, trail] = splitSpaces([...node.childNodes].map(inline).join(''))
+  const content = tidy(rawContent) || (node.getAttribute('aria-label') ?? '')
   if (!content) return ''
-  if (tag === 'a' && node.hasAttribute('href')) return `[${content}](${node.getAttribute('href')})`
-  if (INLINE_MARKERS[tag]) return `${INLINE_MARKERS[tag]}${content}${INLINE_MARKERS[tag]}`
-  return BLOCK_ELEMENTS.has(tag) ? `\n${content}\n` : content
+  if (BLOCK_ELEMENTS.has(tag)) return `\n${content}\n`
+  const edge = (spaces) => (spaces.includes('\n') ? '\n' : spaces && ' ')
+  const spaced = (text) => `${edge(lead)}${text}${edge(trail)}`
+  if (tag === 'a' && node.hasAttribute('href')) return spaced(link(node.getAttribute('href'), content))
+  if (INLINE_MARKERS[tag]) return spaced(`${INLINE_MARKERS[tag][0]}${content}${INLINE_MARKERS[tag][1]}`)
+  return spaced(content)
 }
 
 const cellText = (cell) => tidy(inline(cell)).replace(/\n/g, '<br>').replace(/\|/g, '\\|')
 
 const ownRows = (table) => [...table.querySelectorAll('tr')].filter((row) => row.closest('table') === table)
 
-const table = (element) => {
+export const table = (element) => {
   const rows = ownRows(element).map((row) =>
     [...row.children].filter((cell) => cell.localName === 'td' || cell.localName === 'th').map(cellText))
   if (rows.length === 0) return ''

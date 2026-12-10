@@ -24,7 +24,9 @@ Everything runs in the browser, nothing is sent to any server.
 
 ## Options
 
-- **Format**: `HTML` (default) or `Markdown`. Markdown is generated from the already cleaned HTML (respecting the other options): headings, lists, links, emphasis, `code`/`pre` and tables become Markdown; `div`/`span`/components keep only their content; form fields and `svg` stay as inline HTML. See [src/toMarkdown.js](src/toMarkdown.js).
+- **Format**: `HTML` (default), `Markdown` or `Rich text`. Markdown is generated from the already cleaned HTML (respecting the other options): headings, lists, links, emphasis, `code`/`pre` and tables become Markdown; `div`/`span`/components keep only their content; underline, form fields and `svg` stay as inline HTML. See [src/toMarkdown.js](src/toMarkdown.js).
+  - **Rich text** uses the same Markdown markers, but line breaks follow the rendered text: each `div` is a line, `<br>` is a line break and empty lines are kept. Best for text copied from chats and editors (Slack, Google Docs), which use a `div` per line. See [src/toRichText.js](src/toRichText.js).
+- Emphasis set by inline styles (`font-weight: bold`, `font-style: italic`, `text-decoration: underline`/`line-through`), the way Slack and Google Docs copy it, becomes `<strong>`/`<em>`/`<u>`/`<s>` before `style` is removed. See [src/styleToTags.js](src/styleToTags.js).
 - **Remove `div`/`span`/components that only wrap** (on): `span`, `a` and custom elements (`mat-card`, `fire-search-bar`) without attributes are replaced by their content; a `div` without attributes and with a single child is replaced by that child.
 - **Remove hidden** (on): elements with `aria-hidden="true"` or `hidden` (icons, ligatures like `more_vert`).
 - **Remove classes and ids**: when only the content matters.
